@@ -30,20 +30,22 @@ OctoFit Tracker is a three-tier application for a school fitness program. The st
 
 Record your plan here before editing code.
 
-- Presentation tier decision:
-- Logic tier decision:
-- Data tier decision:
-- Activity tracking approach:
-- Team management approach:
-- Leaderboard approach:
-- Workout suggestions approach:
+- Presentation tier decision: Keep route-specific React components focused on rendering. Use the shared API client with relative `/api` paths so Vite proxies requests to Express; show accessible loading, error, and empty states.
+- Logic tier decision: Keep Express routes thin and put validation and business rules in `octofitService.ts`. Return the documented JSON shapes and deliberate 4xx responses for invalid or unknown records; do not add authentication.
+- Data tier decision: Use the existing Mongoose `User`, `Team`, `Activity`, and `Workout` models with ObjectId references. Keep demo seeding idempotent and upsert only its own records; never clear unrelated data.
+- Activity tracking approach: Require a non-empty activity type, positive minutes, and well-formed IDs that resolve to an existing user and team. Store the submitted references and activity details, award one point per minute, and set `occurredAt` on creation.
+- Team management approach: Require a non-empty name, preserve the submitted name and mascot, and store member references in the `members` array. Reject a missing name with `400`.
+- Leaderboard approach: Sum activity points by team, return teams with no activity at zero points, sort by total points descending (team name ascending for ties), and assign sequential 1-based ranks.
+- Workout suggestions approach: Find the user by email, prefer workouts matching the user's fitness goal, and use recent activity as the fallback signal. Put matching suggestions first and explain the goal or activity behind the first suggestion; return a 4xx for an unknown email.
 
 ## Test plan
 
-Record the commands you run and what each failure means.
+Run the focused contract tests first; failures identify behavior or data constraints that are not implemented or have regressed. Then run both builds to catch type-checking and bundling issues.
 
-- Data-tier command: `npm run test:data --prefix octofit-tracker/backend`
-- API command: `npm run test:api --prefix octofit-tracker/backend`
-- Frontend command: `npm test --prefix octofit-tracker/frontend`
-- Backend build command: `npm run build --prefix octofit-tracker/backend`
-- Frontend build command: `npm run build --prefix octofit-tracker/frontend`
+| Check | Command | What a failure indicates |
+| --- | --- | --- |
+| Data contract | `npm run test:data --prefix octofit-tracker/backend` | A Mongoose model is missing required fields, references, or defaults, or demo seeding is incomplete, destructive, or not idempotent. |
+| API contract | `npm run test:api --prefix octofit-tracker/backend` | An endpoint has the wrong response/status, accepts invalid activity or team input, calculates or orders points incorrectly, or returns irrelevant workout suggestions. |
+| Frontend contract | `npm test --prefix octofit-tracker/frontend` | A route fails to render API data, request the expected user, or expose accessible loading, empty, or error states. |
+| Backend build | `npm run build --prefix octofit-tracker/backend` | Backend TypeScript has type or compile errors. |
+| Frontend build | `npm run build --prefix octofit-tracker/frontend` | Frontend TypeScript or Vite production bundling has errors. |
